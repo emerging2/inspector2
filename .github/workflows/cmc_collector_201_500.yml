@@ -1,0 +1,39 @@
+name: CMC Collector 201-500
+
+on:
+  workflow_dispatch:      # 👈 solo disparo manual / externo (cron job)
+
+concurrency:
+  group: cmc-201-500
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install deps
+        run: pip install requests pandas
+
+      - name: Run collector
+        env:
+          CMC_API_KEY:        ${{ secrets.CMC_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID:   ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python cmc_collector_201_500.py
+
+      - name: Commit & push
+        run: |
+          git config user.name  "cmc-bot"
+          git config user.email "cmc-bot@users.noreply.github.com"
+          git add data/cmc/market_history_201_500*.csv
+          git diff --cached --quiet || git commit -m "chore: cmc 201-500 snapshot $(date -u +%Y%m%dT%H%M%SZ)"
+          git push
