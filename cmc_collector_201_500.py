@@ -6,6 +6,7 @@ CMC COLLECTOR — RANGO 201-500
 - Misma arquitectura que el collector 201-300
 - Solo recolección + guardado + rotación
 - Sin cálculos de momentum ni rankings de tendencia
+- Filas ordenadas por cmc_rank ascendente en cada snapshot
 """
 
 import csv
@@ -28,8 +29,6 @@ CMC_API_URL = (
 )
 
 TOP_N = 500
-RANGO_MIN = 201
-RANGO_MAX = 500
 
 # ============================================================
 # ARCHIVOS
@@ -39,6 +38,7 @@ DATA_DIR = Path("data") / "cmc"
 CSV_201_500 = DATA_DIR / "market_history_201_500.csv"
 
 DIAS_VENTANA = 7
+
 TIMEOUT = 30
 
 
@@ -165,7 +165,7 @@ def fetch_monedas(api_key):
 
 
 # ============================================================
-# RANKINGS (idénticos al collector original)
+# RANKINGS
 # ============================================================
 
 def calculate_rankings(coins):
@@ -308,6 +308,7 @@ def build_records(coins, timestamp):
             "rank_volume_segment": seg_volume,
         })
 
+    records.sort(key=lambda r: r["cmc_rank"])
     return records
 
 
@@ -319,13 +320,15 @@ def save_records(records, archivo):
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     file_exists = archivo.exists()
 
+    records = sorted(records, key=lambda r: r["cmc_rank"])
+
     with archivo.open("a", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=CSV_COLUMNS)
         if not file_exists:
             writer.writeheader()
         writer.writerows(records)
 
-    print(f"Guardado: {len(records)} registros → {archivo.name}")
+    print(f"Guardado: {len(records)} registros → {archivo.name} (ordenados por rank)")
 
 
 # ============================================================
@@ -349,7 +352,7 @@ def rotar_archivo_activo(csv_path, tipo):
 
     df["timestamp"] = pd.to_datetime(df["timestamp"], utc=True, errors="coerce", format="mixed")
     df = df.dropna(subset=["timestamp"])
-    df = df.sort_values("timestamp")
+    df = df.sort_values(["timestamp", "cmc_rank"])
 
     hoy = datetime.now(timezone.utc).date()
     fecha_corte = hoy - timedelta(days=DIAS_VENTANA - 1)
