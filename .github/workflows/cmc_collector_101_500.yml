@@ -34,6 +34,6 @@ jobs:
         run: |
           git config user.name  "cmc-bot"
           git config user.email "cmc-bot@users.noreply.github.com"
-          git add data/cmc/market_history_201_500*.csv
-          git diff --cached --quiet || git commit -m "chore: cmc 201-500 snapshot $(date -u +%Y%m%dT%H%M%SZ)"
+          git add data/cmc/market_history_101_500*.csv
+          git diff --cached --quiet || git commit -m "chore: cmc 101-500 snapshot $(date -u +%Y%m%dT%H%M%SZ)"
           git push
