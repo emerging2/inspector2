@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 
 """
-CMC COLLECTOR 2 — RANGO 201-500  (v1: 7 días, CSV mínimo)
+CMC COLLECTOR 2 — RANGO 101-500  (v1: 7 días, CSV mínimo + volumen)
 Columnas: snapshot_id, timestamp, cmc_id, name, symbol, slug,
           cmc_rank, market_cap, volume_24h
 Ordenado por cmc_rank ascendente.
@@ -27,14 +27,15 @@ CMC_API_URL = (
     "cryptocurrency/listings/latest"
 )
 
-TOP_N = 500
+START_N = 101
+LIMIT_N = 400
 
 # ============================================================
 # ARCHIVOS
 # ============================================================
 
 DATA_DIR = Path("data") / "cmc"
-CSV_201_500 = DATA_DIR / "market_history_201_500.csv"
+CSV_101_500 = DATA_DIR / "market_history_101_500.csv"
 
 DIAS_VENTANA = 7
 
@@ -62,7 +63,7 @@ def enviar_telegram(msg):
 
 
 # ============================================================
-# COLUMNAS (mínimas + volume)
+# COLUMNAS
 # ============================================================
 
 CSV_COLUMNS = [
@@ -123,15 +124,15 @@ def fetch_monedas(api_key):
         "X-CMC_PRO_API_KEY": api_key,
     }
     params = {
-        "start": 1,
-        "limit": TOP_N,
+        "start": START_N,
+        "limit": LIMIT_N,
         "convert": "USD",
         "sort": "market_cap",
         "sort_dir": "desc",
         "cryptocurrency_type": "all",
     }
 
-    print(f"Consultando CoinMarketCap (TOP {TOP_N})...")
+    print(f"Consultando CoinMarketCap (ranks {START_N}-{START_N + LIMIT_N - 1})...")
     r = requests.get(CMC_API_URL, headers=headers, params=params, timeout=TIMEOUT)
     print(f"HTTP: {r.status_code}")
 
@@ -169,7 +170,7 @@ def build_records(coins, timestamp):
         rank = (coin.get("cmc_rank") or 99999)
         seg = segmento(rank)
 
-        if seg not in ("201_300", "301_400", "401_500"):
+        if seg not in ("101_200", "201_300", "301_400", "401_500"):
             continue
 
         records.append({
@@ -253,20 +254,23 @@ def rotar_archivo_activo(csv_path, tipo):
 
 def main():
     print("\n" + "=" * 100)
-    print("🚨 CMC COLLECTOR — RANGO 201-500 (CSV mínimo + volumen)")
+    print("🚨 CMC COLLECTOR — RANGO 101-500 (CSV mínimo + volumen)")
     print("=" * 100)
 
     api_key = get_api_key()
     timestamp = datetime.now(timezone.utc)
     coins = fetch_monedas(api_key)
 
+    rango101_200 = []
     rango201_300 = []
     rango301_400 = []
     rango401_500 = []
 
     for coin in coins:
         rank = (coin.get("cmc_rank") or 99999)
-        if 201 <= rank <= 300:
+        if 101 <= rank <= 200:
+            rango101_200.append(coin)
+        elif 201 <= rank <= 300:
             rango201_300.append(coin)
         elif 301 <= rank <= 400:
             rango301_400.append(coin)
@@ -274,24 +278,25 @@ def main():
             rango401_500.append(coin)
 
     print()
-    print("División TOP 500:")
+    print("División:")
+    print(f"  101-200:   {len(rango101_200)}")
     print(f"  201-300:   {len(rango201_300)}")
     print(f"  301-400:   {len(rango301_400)}")
     print(f"  401-500:   {len(rango401_500)}")
 
     records = build_records(coins, timestamp)
-    save_records(records, CSV_201_500)
+    save_records(records, CSV_101_500)
 
     print("\n📦 Rotación de archivos activos...")
-    rotar_archivo_activo(CSV_201_500, "201_500")
+    rotar_archivo_activo(CSV_101_500, "101_500")
 
     print()
     print("=" * 100)
-    print("✅ CAPTURA 201-500 FINALIZADA")
+    print("✅ CAPTURA 101-500 FINALIZADA")
     print("=" * 100)
     print(f"Snapshot: {timestamp.isoformat()}")
-    print(f"Monedas 201-500 guardadas: {len(records)}")
-    print(f"Archivo activo: {CSV_201_500}")
+    print(f"Monedas 101-500 guardadas: {len(records)}")
+    print(f"Archivo activo: {CSV_101_500}")
 
 
 # ============================================================
