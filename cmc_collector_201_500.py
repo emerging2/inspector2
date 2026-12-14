@@ -2,8 +2,7 @@
 # -*- coding: utf-8 -*-
 
 """
-CMC COLLECTOR 2 — RANGO 201-500  (v1: 7 días)
-Misma arquitectura que el collector 201-300.
+CMC COLLECTOR 2 — RANGO 201-500  (v1: 7 días, CSV mínimo)
 """
 
 import csv
@@ -60,22 +59,14 @@ def enviar_telegram(msg):
 
 
 # ============================================================
-# COLUMNAS (idénticas al original)
+# COLUMNAS (mínimas)
 # ============================================================
 
 CSV_COLUMNS = [
     "snapshot_id", "timestamp",
     "cmc_id", "name", "symbol", "slug",
-    "cmc_rank", "segment",
-    "price",
-    "percent_change_1h", "percent_change_24h", "percent_change_7d",
-    "percent_change_30d", "percent_change_60d", "percent_change_90d",
-    "volume_24h", "volume_change_24h",
-    "market_cap", "market_cap_dominance",
-    "volume_marketcap_ratio", "marketcap_volume_ratio",
-    "is_top100", "is_top200", "is_top300",
-    "rank_gainer_300", "rank_loser_300", "rank_volume_300",
-    "rank_gainer_segment", "rank_volume_segment",
+    "cmc_rank",
+    "market_cap",
 ]
 
 
@@ -162,69 +153,11 @@ def fetch_monedas(api_key):
 
 
 # ============================================================
-# RANKINGS
-# ============================================================
-
-def calculate_rankings(coins):
-    def change_24h(c):
-        q = c.get("quote", {}).get("USD", {})
-        return safe_float(q.get("percent_change_24h"))
-
-    def volume(c):
-        q = c.get("quote", {}).get("USD", {})
-        return safe_float(q.get("volume_24h"))
-
-    losers = sorted(coins, key=lambda c: (change_24h(c) if change_24h(c) is not None else float("inf")))
-    gainers = sorted(coins, key=lambda c: (change_24h(c) if change_24h(c) is not None else float("-inf")), reverse=True)
-    volumes = sorted(coins, key=lambda c: (volume(c) if volume(c) is not None else float("-inf")), reverse=True)
-
-    return (
-        {c["id"]: p for p, c in enumerate(losers, start=1)},
-        {c["id"]: p for p, c in enumerate(gainers, start=1)},
-        {c["id"]: p for p, c in enumerate(volumes, start=1)},
-    )
-
-
-def calculate_segment_rankings(coins):
-    resultado = {}
-    segmentos = {"201_300": [], "301_400": [], "401_500": []}
-
-    for coin in coins:
-        rank = (coin.get("cmc_rank") or 99999)
-        seg = segmento(rank)
-        if seg in segmentos:
-            segmentos[seg].append(coin)
-
-    for seg, lista in segmentos.items():
-        if not lista:
-            continue
-
-        def ch(c):
-            return safe_float(c.get("quote", {}).get("USD", {}).get("percent_change_24h"))
-
-        def vol(c):
-            return safe_float(c.get("quote", {}).get("USD", {}).get("volume_24h"))
-
-        gainers = sorted(lista, key=lambda c: ch(c) if ch(c) is not None else float("-inf"), reverse=True)
-        volumes = sorted(lista, key=lambda c: vol(c) if vol(c) is not None else float("-inf"), reverse=True)
-
-        resultado[seg] = {
-            "gainer": {c["id"]: p for p, c in enumerate(gainers, start=1)},
-            "volume": {c["id"]: p for p, c in enumerate(volumes, start=1)},
-        }
-
-    return resultado
-
-
-# ============================================================
 # CONSTRUIR REGISTROS
 # ============================================================
 
 def build_records(coins, timestamp):
     snapshot_id = create_snapshot_id(timestamp)
-    loser_rank, gainer_rank, volume_rank = calculate_rankings(coins)
-    segment_rankings = calculate_segment_rankings(coins)
-
     records = []
 
     for coin in coins:
@@ -235,23 +168,6 @@ def build_records(coins, timestamp):
         if seg not in ("201_300", "301_400", "401_500"):
             continue
 
-        price = safe_float(q.get("price"))
-        volume_24h = safe_float(q.get("volume_24h"))
-        market_cap = safe_float(q.get("market_cap"))
-
-        if volume_24h is not None and market_cap is not None and market_cap > 0:
-            volume_marketcap_ratio = volume_24h / market_cap * 100
-            marketcap_volume_ratio = market_cap / volume_24h if volume_24h > 0 else None
-        else:
-            volume_marketcap_ratio = None
-            marketcap_volume_ratio = None
-
-        seg_gainer = None
-        seg_volume = None
-        if seg in segment_rankings:
-            seg_gainer = segment_rankings[seg]["gainer"].get(coin.get("id"))
-            seg_volume = segment_rankings[seg]["volume"].get(coin.get("id"))
-
         records.append({
             "snapshot_id": snapshot_id,
             "timestamp": timestamp.replace(microsecond=0).isoformat(),
@@ -260,30 +176,10 @@ def build_records(coins, timestamp):
             "symbol": coin.get("symbol"),
             "slug": coin.get("slug"),
             "cmc_rank": rank,
-            "segment": seg,
-            "price": price,
-            "percent_change_1h": safe_float(q.get("percent_change_1h")),
-            "percent_change_24h": safe_float(q.get("percent_change_24h")),
-            "percent_change_7d": safe_float(q.get("percent_change_7d")),
-            "percent_change_30d": safe_float(q.get("percent_change_30d")),
-            "percent_change_60d": safe_float(q.get("percent_change_60d")),
-            "percent_change_90d": safe_float(q.get("percent_change_90d")),
-            "volume_24h": volume_24h,
-            "volume_change_24h": safe_float(q.get("volume_change_24h")),
-            "market_cap": market_cap,
-            "market_cap_dominance": safe_float(q.get("market_cap_dominance")),
-            "volume_marketcap_ratio": volume_marketcap_ratio,
-            "marketcap_volume_ratio": marketcap_volume_ratio,
-            "is_top100": 0,
-            "is_top200": 0,
-            "is_top300": 1,
-            "rank_gainer_300": gainer_rank.get(coin.get("id")),
-            "rank_loser_300": loser_rank.get(coin.get("id")),
-            "rank_volume_300": volume_rank.get(coin.get("id")),
-            "rank_gainer_segment": seg_gainer,
-            "rank_volume_segment": seg_volume,
+            "market_cap": safe_float(q.get("market_cap")),
         })
 
+    records.sort(key=lambda r: r["cmc_rank"])
     return records
 
 
@@ -303,7 +199,7 @@ def save_records(records, archivo):
             writer.writeheader()
         writer.writerows(records)
 
-    print(f"Guardado: {len(records)} registros → {archivo.name}")
+    print(f"Guardado: {len(records)} registros → {archivo.name} (ordenados por rank)")
 
 
 # ============================================================
@@ -352,7 +248,7 @@ def rotar_archivo_activo(csv_path, tipo):
 
 def main():
     print("\n" + "=" * 100)
-    print("🚨 CMC COLLECTOR — RANGO 201-500 (v1: 7 días)")
+    print("🚨 CMC COLLECTOR — RANGO 201-500 (CSV mínimo)")
     print("=" * 100)
 
     api_key = get_api_key()
