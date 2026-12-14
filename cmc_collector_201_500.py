@@ -295,13 +295,15 @@ def save_records(records, archivo):
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     file_exists = archivo.exists()
 
+    records = sorted(records, key=lambda r: r["cmc_rank"])   # 👈 ORDEN POR RANK
+
     with archivo.open("a", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=CSV_COLUMNS)
         if not file_exists:
             writer.writeheader()
         writer.writerows(records)
 
-    print(f"Guardado: {len(records)} registros → {archivo.name}")
+    print(f"Guardado: {len(records)} registros → {archivo.name} (ordenados por rank)")
 
 
 # ============================================================
@@ -325,7 +327,7 @@ def rotar_archivo_activo(csv_path, tipo):
 
     df["timestamp"] = pd.to_datetime(df["timestamp"], utc=True, errors="coerce", format="mixed")
     df = df.dropna(subset=["timestamp"])
-    df = df.sort_values("timestamp")
+    df = df.sort_values(["timestamp", "cmc_rank"])   # 👈 ORDEN POR TIMESTAMP + RANK
 
     hoy = datetime.now(timezone.utc).date()
     fecha_corte = hoy - timedelta(days=DIAS_VENTANA - 1)
