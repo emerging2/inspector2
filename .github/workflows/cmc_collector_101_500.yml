@@ -1,10 +1,10 @@
-name: CMC Collector 201-500
+name: CMC Collector 101-500
 
 on:
   workflow_dispatch:      # 👈 solo disparo manual / externo (cron job)
 
 concurrency:
-  group: cmc-201-500
+  group: cmc-101-500
   cancel-in-progress: false
 
 jobs:
