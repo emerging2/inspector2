@@ -3,6 +3,9 @@
 
 """
 CMC COLLECTOR 2 — RANGO 201-500  (v1: 7 días, CSV mínimo)
+Columnas: snapshot_id, timestamp, cmc_id, name, symbol, slug,
+          cmc_rank, market_cap, volume_24h
+Ordenado por cmc_rank ascendente.
 """
 
 import csv
@@ -59,7 +62,7 @@ def enviar_telegram(msg):
 
 
 # ============================================================
-# COLUMNAS (mínimas)
+# COLUMNAS (mínimas + volume)
 # ============================================================
 
 CSV_COLUMNS = [
@@ -67,6 +70,7 @@ CSV_COLUMNS = [
     "cmc_id", "name", "symbol", "slug",
     "cmc_rank",
     "market_cap",
+    "volume_24h",
 ]
 
 
@@ -177,6 +181,7 @@ def build_records(coins, timestamp):
             "slug": coin.get("slug"),
             "cmc_rank": rank,
             "market_cap": safe_float(q.get("market_cap")),
+            "volume_24h": safe_float(q.get("volume_24h")),
         })
 
     records.sort(key=lambda r: r["cmc_rank"])
@@ -248,7 +253,7 @@ def rotar_archivo_activo(csv_path, tipo):
 
 def main():
     print("\n" + "=" * 100)
-    print("🚨 CMC COLLECTOR — RANGO 201-500 (CSV mínimo)")
+    print("🚨 CMC COLLECTOR — RANGO 201-500 (CSV mínimo + volumen)")
     print("=" * 100)
 
     api_key = get_api_key()
