@@ -72,6 +72,7 @@ CSV_COLUMNS = [
     "cmc_rank",
     "market_cap",
     "volume_24h",
+    "percent_change_24h",   # 👈 solo esta
 ]
 
 
