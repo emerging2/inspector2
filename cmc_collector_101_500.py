@@ -72,7 +72,8 @@ CSV_COLUMNS = [
     "cmc_rank",
     "market_cap",
     "volume_24h",
-    "percent_change_24h",   # 👈 solo esta
+    "percent_change_24h",
+    "date_added",   # 👈 NUEVO
 ]
 
 
@@ -184,7 +185,8 @@ def build_records(coins, timestamp):
             "cmc_rank": rank,
             "market_cap": safe_float(q.get("market_cap")),
             "volume_24h": safe_float(q.get("volume_24h")),
-            "percent_change_24h": safe_float(q.get("percent_change_24h")),   # 👈 añadir aquí
+            "percent_change_24h": safe_float(q.get("percent_change_24h")),
+            "date_added": coin.get("date_added"),   # 👈 NUEVO
         })
 
     records.sort(key=lambda r: r["cmc_rank"])
