@@ -184,6 +184,7 @@ def build_records(coins, timestamp):
             "cmc_rank": rank,
             "market_cap": safe_float(q.get("market_cap")),
             "volume_24h": safe_float(q.get("volume_24h")),
+            "percent_change_24h": safe_float(q.get("percent_change_24h")),   # 👈 añadir aquí
         })
 
     records.sort(key=lambda r: r["cmc_rank"])
